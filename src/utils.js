@@ -1,4 +1,7 @@
-export const CATS = [["red", "حمرا", "#b83a2e"], ["yellow", "صفرا", "#c79200"], ["manjour", "منجور", "#56737a"]];
+export const CATS = [["red", "حمرا", "#b83a2e"], ["yellow", "صفرا", "#c79200"], ["manjour", "منجور", "#56737a"],
+  ["bagha", "باغة", "#2f7d4f"], ["mandarin", "مندرين", "#e0701b"], ["hard", "قاسي", "#5b4a8a"], ["soft", "طري", "#b8577f"],
+  // العنصر الرابع 1 يعني السعر بالدولار للقطعة مباشرة
+  ["batBig", "بطارية كبيرة", "#333f48", 1], ["batSmall", "بطارية صغيرة", "#7a8791", 1]];
 export const CUR = "$";
 export const KEY = "trade-app-v1";
 
@@ -16,7 +19,9 @@ export const money = (n) => `${fmt(n)} ${CUR}`;
 export const catName = (k) => CATS.find((c) => c[0] === k)?.[1] ?? k;
 
 // divisor: السعر 8300 مع divisor = 1000 يعني 8.30
-export const lineTotal = (l, div) => ((l.deduct ? -1 : 1) * (num(l.qty) - num(l.off)) * num(l.price)) / div;
+export const divOf = (cat, div) => CATS.find((c) => c[0] === cat)?.[3] ?? div;
+export const lineTotal = (l, div) =>
+  ((l.deduct ? -1 : 1) * (num(l.qty) - num(l.off)) * num(l.price)) / divOf(l.cat, div);
 export const invTotal = (inv, div) =>
   inv.lines.reduce((s, l) => s + lineTotal(l, div), 0) - num(inv.discount);
 export const balanceText = (v) =>
@@ -41,4 +46,34 @@ export function priceFor(data, date, cat, type) {
     if (p) return p;
   }
   return "";
+}
+
+// تكسير السعر (متوسط موزون) والربح، حسب ترتيب التاريخ والشراء قبل المبيع بنفس اليوم
+export function stockInfo(data) {
+  const invs = [...data.invoices].sort((a, b) => a.date.localeCompare(b.date) || (a.type === "buy" ? -1 : 1) - (b.type === "buy" ? -1 : 1));
+  const cats = CATS.map(([cat, name, color]) => {
+    const d = divOf(cat, data.divisor);
+    let qty = num(data.opening[cat]), bought = 0, sold = 0, profit = 0, unknown = 0;
+    let avg = num(data.openingPrice?.[cat]) ? num(data.openingPrice[cat]) / d : null;
+    invs.forEach((i) => i.lines.filter((l) => l.cat === cat).forEach((l) => {
+      const q = l.deduct ? 0 : num(l.qty);
+      const amount = lineTotal(l, data.divisor);
+      if (i.type === "buy") {
+        const base = avg === null ? 0 : Math.max(qty, 0);
+        if (base + q > 0) avg = (base * (avg ?? 0) + amount) / (base + q);
+        bought += q;
+        qty += q;
+      } else {
+        if (avg === null) unknown += q;
+        else profit += amount - q * avg;
+        sold += q;
+        qty -= q;
+      }
+    }));
+    return { cat, name, color, qty, bought, sold, profit, unknown, avg: avg === null ? null : avg * d };
+  });
+  const discounts = data.invoices.filter((i) => i.type === "sale").reduce((t, i) => t + num(i.discount), 0);
+  const spent = (data.expenses ?? []).reduce((t, e) => t + num(e.amount), 0);
+  const gross = cats.reduce((t, c) => t + c.profit, 0) - discounts;
+  return { cats, gross, spent, net: gross - spent, unknown: cats.some((c) => c.unknown > 0) };
 }

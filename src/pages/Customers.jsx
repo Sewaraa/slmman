@@ -114,6 +114,14 @@ export default function Customers({ data, patch, edit }) {
       <p className="big">الرصيد: {balanceText(a.balance)}</p>
       <p>مجموع الفواتير: {money(a.total)} | الواصل والمدفوع: {money(a.paid)}</p>
 
+      {Math.abs(a.balance) > 0.005 && (
+        <div className="actions">
+          <button className="on" onClick={() => setForm({ id: uid(), name: open, date: today(), dir: a.balance > 0 ? "in" : "out", amount: String(Math.round(Math.abs(a.balance) * 100) / 100) })}>
+            {a.balance > 0 ? "عطاني مصاري" : "دفعتلو"} (الباقي أو جزء منه)
+          </button>
+        </div>
+      )}
+
       <div>
         <button className="on" onClick={() => edit({ ...newDraft(), name: open })}>+ فاتورة مبيع</button>
         <button className="on" onClick={() => edit({ ...newDraft(), name: open, type: "buy" })}>+ فاتورة شراء</button>

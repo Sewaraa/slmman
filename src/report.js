@@ -1,4 +1,4 @@
-import { CATS, num, money, fmt, invTotal, lineTotal, today, balanceText } from "./utils";
+import { CATS, num, money, fmt, invTotal, lineTotal, divOf, stockInfo, today, balanceText } from "./utils";
 
 export function summary(data) {
   let cash = num(data.openingCash), inn = 0, out = 0;
@@ -14,6 +14,7 @@ export function summary(data) {
     bal[p.name] = (bal[p.name] || 0) - (p.dir === "in" ? 1 : -1) * num(p.amount);
   });
   const people = Object.entries(bal);
+  (data.expenses ?? []).forEach((e) => (cash -= num(e.amount)));
   return {
     inn, out, cash: cash + inn - out, people,
     owedToMe: people.reduce((s, [, v]) => s + Math.max(v, 0), 0),
@@ -44,6 +45,9 @@ export function exportReport(data) {
 <style>body{font-family:Tahoma,sans-serif;padding:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px;text-align:right}th{background:#e3efec}</style>
 <h1>تقرير ${today()}</h1>` +
     table("المصاري", ["معي", "إلي عند الناس", "عليّ للناس"], [[money(s.cash), money(s.owedToMe), money(s.iOwe)]]) +
+    table("الربح", ["ربح البضاعة", "مصروف الشغل", "الصافي"], [(({ gross, spent, net }) => [money(gross), money(spent), money(net)])(stockInfo(data))]) +
+    table("تكسير السعر", ["الصنف", "السعر المكسر", "الربح"], stockInfo(data).cats.map((c) => [c.name, c.avg === null ? "-" : fmt(c.avg), money(c.profit)])) +
+    table("مصروف الشغل", ["التاريخ", "البيان", "المبلغ"], (data.expenses ?? []).map((e) => [e.date, e.note, money(num(e.amount))])) +
     table("الزبائن", ["الاسم", "الرصيد"], s.people.map(([n, v]) => [n, balanceText(v)])) +
     table("المخزون", ["الصنف", "اشتريت", "بعت", "الموجود"], stock) +
     table("الفواتير", ["التاريخ", "الاسم", "النوع", ...CATS.map((c) => c[1]), "الإجمالي", "الواصل"],
@@ -59,7 +63,7 @@ export async function shareInvoice(inv, div) {
   const rows = [];
   inv.lines.filter((l) => num(l.qty) || num(l.off)).forEach((l) => {
     const name = CATS.find((c) => c[0] === l.cat)[1];
-    const m = (q) => money((num(q) * num(l.price)) / div);
+    const m = (q) => money((num(q) * num(l.price)) / divOf(l.cat, div));
     if (l.deduct) return rows.push([`خصم ${name} ${l.qty} × ${l.price}`, money(lineTotal(l, div))]);
     rows.push([`${name} ${l.qty} × ${l.price}`, m(l.qty)]);
     if (num(l.off)) rows.push([`خصم ${l.off} × ${l.price}`, "- " + m(l.off)]);

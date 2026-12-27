@@ -1,8 +1,24 @@
-import { money, balanceText } from "../utils";
+import { useState } from "react";
+import { uid, today, num, money, balanceText, stockInfo } from "../utils";
 import { summary } from "../report";
+import { toast, Confirm } from "../ui";
 
 export default function Money({ data, patch }) {
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [date, setDate] = useState(today);
   const s = summary(data);
+  const p = stockInfo(data);
+  const expenses = data.expenses ?? [];
+
+  const add = () => {
+    if (num(amount) <= 0) return toast("اكتب مبلغ المصروف", "warn");
+    patch({ expenses: [...expenses, { id: uid(), date, amount, note }] });
+    setAmount("");
+    setNote("");
+    toast("انحفظ المصروف ✓");
+  };
+
   return (
     <>
       <section>
@@ -15,7 +31,31 @@ export default function Money({ data, patch }) {
           <p className="done">إلي عند الناس <bdi>{money(s.owedToMe)}</bdi></p>
           <p className="due">عليّ للناس <bdi>{money(s.iOwe)}</bdi></p>
         </div>
-        <p>قبضت: {money(s.inn)} | دفعت: {money(s.out)}</p>
+      </section>
+      <section>
+        <h2>الربح</h2>
+        <div className="totals">
+          <p>ربح البضاعة <bdi>{money(p.gross)}</bdi></p>
+          <p>مصروف الشغل <bdi>{money(p.spent)}</bdi></p>
+          <p className={p.net < 0 ? "due" : "done"}>صافي الربح <bdi>{money(p.net)}</bdi></p>
+        </div>
+        {p.unknown && <p className="due">في مبيعات بدون سعر شراء، شوف صفحة المخزون</p>}
+      </section>
+      <section>
+        <h2>مصروف الشغل</h2>
+        <div className="row wrap">
+          <label>المبلغ <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          <label>على شو <input value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <label>التاريخ <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        </div>
+        <div className="actions"><button className="on" onClick={add}>حفظ المصروف</button></div>
+        {expenses.map((e) => (
+          <div className="item" key={e.id}>
+            <span>{e.date} • {e.note || "مصروف"}</span>
+            <b>{money(num(e.amount))}</b>
+            <Confirm onYes={() => patch({ expenses: expenses.filter((x) => x.id !== e.id) })}>حذف</Confirm>
+          </div>
+        ))}
       </section>
       <section>
         <h2>تفاصيل الأشخاص</h2>

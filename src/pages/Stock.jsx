@@ -1,37 +1,25 @@
-import { CATS, num, fmt } from "../utils";
+import { num, fmt, money, stockInfo } from "../utils";
 
 export default function Stock({ data, patch }) {
-  return CATS.map(([cat, name, color]) => {
-    // الكمية كاملة: الخصم للسعر فقط ولا يؤثر على المخزون
-    const moves = data.invoices
-      .map((i) => ({
-        id: i.id,
-        date: i.date,
-        who: i.name,
-        type: i.type,
-        qty: i.lines.filter((l) => l.cat === cat && !l.deduct).reduce((s, l) => s + num(l.qty), 0),
-      }))
-      .filter((m) => m.qty);
-    const total = (type) => moves.filter((m) => m.type === type).reduce((s, m) => s + m.qty, 0);
-    const bought = total("buy");
-    const sold = total("sale");
+  const field = (key, cat, label) => (
+    <label>{label}
+      <input inputMode="decimal" value={data[key]?.[cat] ?? ""}
+        onChange={(e) => patch({ [key]: { ...data[key], [cat]: e.target.value } })} />
+    </label>
+  );
 
-    return (
-      <section key={cat} style={{ borderInlineStart: `6px solid ${color}` }}>
-        <h2 style={{ color }}>{name}</h2>
-        <label>رصيد أول المدة
-          <input inputMode="decimal" value={data.opening[cat] ?? ""}
-            onChange={(e) => patch({ opening: { ...data.opening, [cat]: e.target.value } })} />
-        </label>
-        <p>اشتريت: {fmt(bought)} | بعت: {fmt(sold)}</p>
-        <p className="big">الموجود: {fmt(num(data.opening[cat]) + bought - sold)}</p>
-        {moves.map((m) => (
-          <div className="item" key={m.id}>
-            <span>{m.date} • {m.who} • {m.type === "buy" ? "شراء" : "مبيع"}</span>
-            <b>{fmt(m.qty)}</b>
-          </div>
-        ))}
-      </section>
-    );
-  });
+  return stockInfo(data).cats.map((c) => (
+    <section key={c.cat} style={{ borderInlineStart: `6px solid ${c.color}` }}>
+      <h2 style={{ color: c.color }}>{c.name}</h2>
+      <p className="big">الموجود: {fmt(num(c.qty))}</p>
+      <p>اشتريت: {fmt(c.bought)} | بعت: {fmt(c.sold)}</p>
+      <p>السعر المكسر: <b>{c.avg === null ? "—" : fmt(c.avg)}</b></p>
+      <p className={c.profit < 0 ? "due" : "done"}>ربح المبيع: <bdi>{money(c.profit)}</bdi></p>
+      {c.unknown > 0 && <p className="due">في {fmt(c.unknown)} مبيعة بدون سعر شراء، ربحها غير محسوب</p>}
+      <div className="row">
+        {field("opening", c.cat, "رصيد أول المدة")}
+        {field("openingPrice", c.cat, "سعر تكلفته")}
+      </div>
+    </section>
+  ));
 }

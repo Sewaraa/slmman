@@ -42,3 +42,4 @@ body{margin:0;background:#eef3f2}
 .result p{display:flex;justify-content:space-between;gap:8px;margin:6px 0}
 .hello{font-size:20px;text-align:center;color:var(--acc);margin:8px 0}
 @media(max-width:480px){.app nav button{font-size:13px;padding:6px 2px}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}

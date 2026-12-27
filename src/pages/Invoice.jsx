@@ -1,11 +1,15 @@
+import { useState } from "react";
 import { shareInvoice } from "../report";
-import { CATS, uid, num, money, lineTotal, invTotal, newDraft, priceFor } from "../utils";
+import { CATS, uid, num, money, lineTotal, divOf, invTotal, newDraft, priceFor } from "../utils";
 import { toast, Confirm } from "../ui";
 
 export default function Invoice({ data, patch, draft, setDraft }) {
   const set = (p) => setDraft((d) => ({ ...d, ...p }));
   const daily = (cat) => priceFor(data, draft.date, cat, draft.type);
   const div = data.divisor;
+  const [picked, setPicked] = useState(["red", "yellow", "manjour"]);
+  const used = (cat) => draft.lines.some((l) => l.cat === cat);
+  const toggle = (cat) => setPicked(picked.includes(cat) ? picked.filter((c) => c !== cat) : [...picked, cat]);
 
   const blank = (cat) => ({ id: "new-" + cat, cat, qty: "", off: "", price: daily(cat) });
   const edit = (line, field, value) => {
@@ -51,15 +55,21 @@ export default function Invoice({ data, patch, draft, setDraft }) {
         <datalist id="names">{names.map((n) => <option key={n} value={n} />)}</datalist>
       </section>
 
-      {CATS.map(([cat, name, color]) => {
+      <div className="chips no-print">
+        {CATS.map(([cat, name]) => (
+          <button key={cat} className={picked.includes(cat) || used(cat) ? "on" : ""} onClick={() => toggle(cat)}>{name}</button>
+        ))}
+      </div>
+
+      {CATS.filter(([cat]) => picked.includes(cat) || used(cat)).map(([cat, name, color]) => {
         const mine = draft.lines.filter((l) => l.cat === cat);
         const rows = mine.length ? mine : [blank(cat)];
         return (
           <section key={cat} style={{ borderInlineStart: `6px solid ${color}` }}>
             <h2 style={{ color }}>{name}</h2>
             {rows.map((l) => {
-              const gross = (num(l.qty) * num(l.price)) / div;
-              const off = (num(l.off) * num(l.price)) / div;
+              const gross = (num(l.qty) * num(l.price)) / divOf(cat, div);
+              const off = (num(l.off) * num(l.price)) / divOf(cat, div);
               return (
                 <div className="calc" key={l.id}>
                   {l.deduct ? (
