@@ -20,7 +20,7 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
   if (!supabase) return <Shop userId="local" />;
-  if (session === undefined) return null;
+  if (session === undefined) return <Loader />;
   return session ? <Shop key={session.user.id} userId={session.user.id} /> : <Login />;
 }
 
@@ -29,7 +29,7 @@ function Shop({ userId }) {
   const [tab, setTab] = useState("invoice");
   const [draft, setDraft] = useState(newDraft);
 
-  if (!data) return <p dir="rtl">{status}</p>;
+  if (!data) return <Loader text={status} />;
 
   const patch = (p) => setData((d) => ({ ...d, ...p }));
   const edit = (inv) => { setDraft(inv); setTab("invoice"); };
@@ -52,6 +52,16 @@ function Shop({ userId }) {
       {tab === "customers" && <Customers data={data} patch={patch} edit={edit} />}
       {tab === "money" && <Money data={data} patch={patch} />}
       {tab === "stock" && <Stock data={data} patch={patch} />}
+    </div>
+  );
+}
+
+function Loader({ text = "جاري التحميل..." }) {
+  return (
+    <div className="loader" dir="rtl">
+      <div className="spinner" />
+      <h1>أهلين معلم سلمان الرهيجة 👋</h1>
+      <p role="status">{text}</p>
     </div>
   );
 }
