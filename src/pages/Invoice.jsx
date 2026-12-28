@@ -37,6 +37,9 @@ export default function Invoice({ data, patch, draft, setDraft }) {
   const rest = total - num(draft.paid);
   const names = [...new Set([...(data.customers ?? []), ...data.invoices.map((i) => i.name)])];
 
+  const typed = draft.name.trim();
+  const matches = typed && !names.includes(typed) ? names.filter((n) => n.includes(typed)).slice(0, 6) : [];
+
   const field = (line, key, label) => (
     <label>{label}
       <input inputMode="decimal" value={line[key] ?? ""} onChange={(e) => edit(line, key, e.target.value)} />
@@ -50,9 +53,13 @@ export default function Invoice({ data, patch, draft, setDraft }) {
           <button className={draft.type === "sale" ? "on" : ""} onClick={() => set({ type: "sale" })}>مبيع</button>
           <button className={draft.type === "buy" ? "on buy-btn" : ""} onClick={() => set({ type: "buy" })}>شراء</button>
         </div>
-        <label>اسم الزبون <input list="names" value={draft.name} onChange={(e) => set({ name: e.target.value })} /></label>
+        <label>اسم الزبون <input autoComplete="off" value={draft.name} onChange={(e) => set({ name: e.target.value })} /></label>
+        {matches.length > 0 && (
+          <div className="chips no-print">
+            {matches.map((n) => <button key={n} onClick={() => set({ name: n })}>{n}</button>)}
+          </div>
+        )}
         <label>التاريخ <input type="date" value={draft.date} onChange={(e) => set({ date: e.target.value })} /></label>
-        <datalist id="names">{names.map((n) => <option key={n} value={n} />)}</datalist>
       </section>
 
       <div className="chips no-print">

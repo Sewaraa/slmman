@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { uid, today, num, money, balanceText, stockInfo } from "../utils";
+import { uid, today, num, money, balanceText, stockInfo, divOf } from "../utils";
 import { summary } from "../report";
 import { toast, Confirm } from "../ui";
 
@@ -11,6 +11,20 @@ export default function Money({ data, patch }) {
   const s = summary(data);
   const p = stockInfo(data);
   const expenses = data.expenses ?? [];
+  const [editing, setEditing] = useState(null);
+  // السعر المكسر لكل صنف بالدولار
+  const avgs = p.cats.filter((c) => c.avg !== null).map((c) => ({ ...c, usd: c.avg / divOf(c.cat, data.divisor) }));
+
+  const clear = () => { setAmount(""); setNote(""); setDate(today()); setCur("usd"); setEditing(null); };
+  const startEdit = (e) => {
+    setEditing(e.id);
+    setAmount(String(e.syp ?? e.amount));
+    setNote(e.note);
+    setDate(e.date);
+    setCur(e.syp ? "syp" : "usd");
+    if (e.syp) patch({ sypRate: String(e.rate) });
+    toast("عدّل المصروف بالخانات فوق ثم احفظ");
+  };
 
   const add = () => {
     if (num(amount) <= 0) return toast("اكتب مبلغ المصروف", "warn");
@@ -18,9 +32,9 @@ export default function Money({ data, patch }) {
     if (cur === "syp" && rate <= 0) return toast("اكتب سعر الصرف أولاً", "warn");
     // المبلغ يُحفظ دائماً بالدولار، ومعه الأصل بالليرة وسعر الصرف وقتها
     const extra = cur === "syp" ? { amount: String(Math.round((num(amount) / rate) * 100) / 100), syp: num(amount), rate } : { amount };
-    patch({ expenses: [...expenses, { id: uid(), date, note, ...extra }] });
-    setAmount("");
-    setNote("");
+    const item = { id: editing ?? uid(), date, note, ...extra };
+    patch({ expenses: editing ? expenses.map((e) => (e.id === editing ? item : e)) : [...expenses, item] });
+    clear();
     toast("انحفظ المصروف ✓");
   };
 
@@ -35,6 +49,11 @@ export default function Money({ data, patch }) {
           <p>معي هلأ <bdi>{money(s.cash)}</bdi></p>
           <p className="done">إلي عند الناس <bdi>{money(s.owedToMe)}</bdi></p>
           <p className="due">عليّ للناس <bdi>{money(s.iOwe)}</bdi></p>
+        </div>
+      </section>
+      <section>
+        <div className="totals">
+          <p>مجموع الأسعار المكسرة <bdi>{money(avgs.reduce((t, c) => t + c.usd, 0))}</bdi></p>
         </div>
       </section>
       <section>
@@ -67,11 +86,13 @@ export default function Money({ data, patch }) {
         {cur === "syp" && num(amount) > 0 && num(data.sypRate) > 0 && (
           <p className="big">يعادل {money(num(amount) / num(data.sypRate))}</p>
         )}
-        <div className="actions"><button className="on" onClick={add}>حفظ المصروف</button></div>
+        <div className="actions"><button className="on" onClick={add}>{editing ? "حفظ التعديل" : "حفظ المصروف"}</button>
+          {editing && <button onClick={clear}>إلغاء</button>}</div>
         {expenses.map((e) => (
           <div className="item" key={e.id}>
             <span>{e.date} • {e.note || "مصروف"}{e.syp ? ` • ${e.syp.toLocaleString("en-US")} ل.س (صرف ${e.rate})` : ""}</span>
             <b>{money(num(e.amount))}</b>
+            <button onClick={() => startEdit(e)}>تعديل</button>
             <Confirm onYes={() => patch({ expenses: expenses.filter((x) => x.id !== e.id) })}>حذف</Confirm>
           </div>
         ))}

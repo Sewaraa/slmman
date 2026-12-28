@@ -87,10 +87,10 @@ export default function Customers({ data, patch, edit }) {
       <section>
         <h2>الزبائن</h2>
         <div className="row">
-          <input placeholder="اسم زبون جديد" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <input placeholder="ابحث أو اكتب اسم زبون جديد" value={newName} onChange={(e) => setNewName(e.target.value)} />
           <button className="on" onClick={addCustomer}>إضافة زبون</button>
         </div>
-        {names.map((n) => (
+        {names.filter((n) => n.includes(newName.trim())).map((n) => (
           <button className="wide" key={n} onClick={() => setOpen(n)}>
             <b>{n}</b> <span>{balanceText(account(n).balance)}</span>
           </button>
