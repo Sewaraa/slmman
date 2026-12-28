@@ -53,7 +53,7 @@ export default function Money({ data, patch }) {
       </section>
       <section>
         <div className="totals">
-          <p>مجموع الأسعار المكسرة <bdi>{money(avgs.reduce((t, c) => t + c.usd, 0))}</bdi></p>
+          <p>مجموع سعر البضاعة الموجودة <bdi>{money(avgs.reduce((t, c) => t + Math.max(c.qty, 0) * c.usd, 0))}</bdi></p>
         </div>
       </section>
       <section>
