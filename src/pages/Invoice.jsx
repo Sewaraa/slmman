@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { shareInvoice } from "../report";
-import { CATS, uid, num, money, lineTotal, divOf, invTotal, newDraft, priceFor } from "../utils";
+import { CATS, uid, num, money, lineTotal, divOf, newDraft, accountRows, priceFor } from "../utils";
 import { toast, Confirm } from "../ui";
 
 export default function Invoice({ data, patch, draft, setDraft }) {
@@ -33,8 +33,6 @@ export default function Invoice({ data, patch, draft, setDraft }) {
     setDraft(inv);
     toast("انحفظت الفاتورة ✓");
   };
-  const total = invTotal(draft, div);
-  const rest = total - num(draft.paid);
   const names = [...new Set([...(data.customers ?? []), ...data.invoices.map((i) => i.name)])];
 
   const typed = draft.name.trim();
@@ -106,17 +104,18 @@ export default function Invoice({ data, patch, draft, setDraft }) {
       <section>
         <div className="totals">
           {num(draft.discount) > 0 && <p>خصم سابق <bdi>{money(num(draft.discount))}</bdi></p>}
-          <p>الإجمالي <bdi>{money(total)}</bdi></p>
         </div>
         <label>الواصل ($) <input inputMode="decimal" value={draft.paid} onChange={(e) => set({ paid: e.target.value })} /></label>
         <div className="totals">
-          <p className={rest > 0.005 ? "due" : "done"}>الباقي <bdi>{money(rest)}</bdi></p>
+          {accountRows(data, draft).map(([label, value]) => (
+            <p key={label} className={label === "الباقي الإجمالي" ? "due" : ""}>{label} <bdi>{value}</bdi></p>
+          ))}
         </div>
         <div className="actions no-print">
           <button className={clean ? "success" : "on"} disabled={clean} onClick={save}>{clean ? "✓ محفوظة" : "حفظ الفاتورة"}</button>
           <button onClick={async () => {
             if (!draft.name.trim() || !draft.lines.some((l) => num(l.qty))) return toast("اكتب الاسم والكمية", "warn");
-            if ((await shareInvoice(draft, div)) === "downloaded") toast("نزلت صورة الفاتورة، أرفقها بالواتساب");
+            if ((await shareInvoice(draft, data)) === "downloaded") toast("نزلت صورة الفاتورة، أرفقها بالواتساب");
           }}>إرسال واتساب</button>
           {!clean && draft.lines.length > 0
             ? <Confirm className="" onYes={() => setDraft(newDraft())}>فاتورة جديدة</Confirm>

@@ -1,4 +1,4 @@
-import { CATS, num, money, fmt, invTotal, lineTotal, divOf, stockInfo, today, balanceText } from "./utils";
+import { CATS, num, money, fmt, invTotal, lineTotal, divOf, accountRows, stockInfo, today, balanceText } from "./utils";
 
 export function summary(data) {
   let cash = num(data.openingCash), inn = 0, out = 0;
@@ -155,7 +155,8 @@ export async function exportReport(data) {
 }
 
 // يرسم الفاتورة كصورة ويفتح المشاركة، أو ينزّلها إذا المشاركة غير مدعومة
-export async function shareInvoice(inv, div) {
+export async function shareInvoice(inv, data) {
+  const div = data.divisor;
   const rows = [];
   inv.lines.filter((l) => num(l.qty) || num(l.off)).forEach((l) => {
     const name = CATS.find((c) => c[0] === l.cat)[1];
@@ -164,9 +165,8 @@ export async function shareInvoice(inv, div) {
     rows.push([`${name} ${l.qty} × ${l.price}`, m(l.qty)]);
     if (num(l.off)) rows.push([`خصم ${l.off} × ${l.price}`, "- " + m(l.off)]);
   });
-  const total = invTotal(inv, div);
   if (num(inv.discount)) rows.push(["خصم", "- " + money(num(inv.discount))]);
-  rows.push(["الإجمالي", money(total)], ["الواصل", money(num(inv.paid))], ["الباقي", money(total - num(inv.paid))]);
+  rows.push(...accountRows(data, { ...inv, name: inv.name.trim() }));
 
   const c = document.createElement("canvas");
   c.width = 800;
@@ -186,7 +186,7 @@ export async function shareInvoice(inv, div) {
   text(inv.date, 40, 165, "left");
   rows.forEach(([label, value], i) => {
     const y = 240 + i * 60;
-    const bold = i >= rows.length - 3 ? "bold 30px Tahoma" : undefined;
+    const bold = i >= rows.length - 2 ? "bold 30px Tahoma" : undefined;
     x.fillStyle = "#d3dfdc";
     x.fillRect(40, y - 42, 720, 2);
     text(label, 760, y, "right", bold);

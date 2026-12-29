@@ -77,3 +77,46 @@ export function stockInfo(data) {
   const gross = cats.reduce((t, c) => t + c.profit, 0) - discounts;
   return { cats, gross, spent, net: gross - spent, unknown: cats.some((c) => c.unknown > 0) };
 }
+
+// حساب الشخص قبل هذه الفاتورة، ويبدأ من جديد كل ما تصفّر الحساب
+export function previousAccount(data, inv) {
+  const name = inv.name.trim();
+  const sign = inv.type === "sale" ? 1 : -1;
+  const at = data.invoices.findIndex((i) => i.id === inv.id);
+  const events = [
+    ...data.invoices
+      .map((i, n) => ({ i, n }))
+      .filter(({ i, n }) => i.name === name && i.id !== inv.id && (i.date < inv.date || (i.date === inv.date && (at < 0 || n < at))))
+      .map(({ i }) => ({
+        date: i.date, order: 0,
+        change: (i.type === "sale" ? 1 : -1) * (invTotal(i, data.divisor) - num(i.paid)),
+        paid: i.type === inv.type ? num(i.paid) : 0,
+      })),
+    ...data.payments
+      .filter((p) => p.name === name && p.date <= inv.date)
+      .map((p) => ({
+        date: p.date, order: 1,
+        change: (p.dir === "in" ? -1 : 1) * num(p.amount),
+        paid: (p.dir === "in") === (inv.type === "sale") ? num(p.amount) : 0,
+      })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+
+  let balance = 0, paid = 0;
+  events.forEach((e) => {
+    balance += e.change;
+    paid += e.paid;
+    if (Math.abs(balance) < 0.005) { balance = 0; paid = 0; }
+  });
+  return { oldRest: sign * balance, oldPaid: paid };
+}
+
+export function accountRows(data, inv) {
+  const total = invTotal(inv, data.divisor);
+  const paid = num(inv.paid);
+  const { oldRest, oldPaid } = previousAccount(data, inv);
+  const rows = [["مجموع هذه الفاتورة", money(total)], ["واصل هذه الفاتورة", money(paid)], ["باقي هذه الفاتورة", money(total - paid)]];
+  if (Math.abs(oldRest) > 0.005 || oldPaid > 0)
+    rows.push(["واصل قديم", money(oldPaid)], [oldRest < 0 ? "رصيد قديم للطرف الآخر" : "باقي قديم", money(oldRest)]);
+  rows.push(["الواصل الإجمالي", money(oldPaid + paid)], ["الباقي الإجمالي", money(oldRest + total - paid)]);
+  return rows;
+}
