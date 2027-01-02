@@ -107,8 +107,8 @@ export default function Invoice({ data, patch, draft, setDraft }) {
         </div>
         <label>الواصل ($) <input inputMode="decimal" value={draft.paid} onChange={(e) => set({ paid: e.target.value })} /></label>
         <div className="totals">
-          {accountRows(data, draft).map(([label, value]) => (
-            <p key={label} className={label === "الباقي الإجمالي" ? "due" : ""}>{label} <bdi>{value}</bdi></p>
+          {accountRows(data, draft).map(([label, value], n) => (
+            <p key={label} className={n === 4 ? "due" : ""}>{label} <bdi>{value}</bdi></p>
           ))}
         </div>
         <div className="actions no-print">

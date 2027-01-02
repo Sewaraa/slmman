@@ -29,7 +29,7 @@ const download = (blob, name) => {
   a.click();
 };
 const catQty = (inv, cat) =>
-  inv.lines.filter((l) => l.cat === cat && !l.deduct).reduce((s, l) => s + num(l.qty), 0);
+  inv.lines.filter((l) => l.cat === cat && !l.deduct).reduce((s, l) => s + num(l.qty) - num(l.off), 0);
 
 // PDF بسيط: كل صفحة صورة JPEG بمقاس A4
 export function makePdf(images, w, h) {
@@ -186,7 +186,7 @@ export async function shareInvoice(inv, data) {
   text(inv.date, 40, 165, "left");
   rows.forEach(([label, value], i) => {
     const y = 240 + i * 60;
-    const bold = i >= rows.length - 2 ? "bold 30px Tahoma" : undefined;
+    const bold = i === rows.length - 1 ? "bold 30px Tahoma" : undefined;
     x.fillStyle = "#d3dfdc";
     x.fillRect(40, y - 42, 720, 2);
     text(label, 760, y, "right", bold);

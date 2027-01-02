@@ -56,7 +56,7 @@ export function stockInfo(data) {
     let qty = num(data.opening[cat]), bought = 0, sold = 0, profit = 0, unknown = 0;
     let avg = num(data.openingPrice?.[cat]) ? num(data.openingPrice[cat]) / d : null;
     invs.forEach((i) => i.lines.filter((l) => l.cat === cat).forEach((l) => {
-      const q = l.deduct ? 0 : num(l.qty);
+      const q = l.deduct ? 0 : num(l.qty) - (i.type === "buy" ?  num(l.off) :0);
       const amount = lineTotal(l, data.divisor);
       if (i.type === "buy") {
         const base = avg === null ? 0 : Math.max(qty, 0);
@@ -70,7 +70,7 @@ export function stockInfo(data) {
         qty -= q;
       }
     }));
-    return { cat, name, color, qty, bought, sold, profit, unknown, avg: avg === null ? null : avg * d };
+    return { cat, name, color, qty, bought, sold, profit, unknown, avg: avg === null || qty <= 0.005 ? null : avg * d };
   });
   const discounts = data.invoices.filter((i) => i.type === "sale").reduce((t, i) => t + num(i.discount), 0);
   const spent = (data.expenses ?? []).reduce((t, e) => t + num(e.amount), 0);
@@ -111,12 +111,17 @@ export function previousAccount(data, inv) {
 }
 
 export function accountRows(data, inv) {
+  const sign = inv.type === "sale" ? 1 : -1;
   const total = invTotal(inv, data.divisor);
   const paid = num(inv.paid);
-  const { oldRest, oldPaid } = previousAccount(data, inv);
-  const rows = [["مجموع هذه الفاتورة", money(total)], ["واصل هذه الفاتورة", money(paid)], ["باقي هذه الفاتورة", money(total - paid)]];
-  if (Math.abs(oldRest) > 0.005 || oldPaid > 0)
-    rows.push(["واصل قديم", money(oldPaid)], [oldRest < 0 ? "رصيد قديم للطرف الآخر" : "باقي قديم", money(oldRest)]);
-  rows.push(["الواصل الإجمالي", money(oldPaid + paid)], ["الباقي الإجمالي", money(oldRest + total - paid)]);
-  return rows;
+  const old = sign * previousAccount(data, inv).oldRest; // موجب = عليه لنا، سالب = له
+  const net = old + sign * (total - paid);
+  const netLabel = net > 0.005 ? "الباقي الصافي عليه" : net < -0.005 ? "الباقي الصافي له" : "الحساب خالص";
+  return [
+    ["حق هذه الفاتورة", money(total)],
+    ["له من قبل", money(Math.max(-old, 0))],
+    ["عليه من قبل لنا", money(Math.max(old, 0))],
+    ["الواصل (دفعة)", money(paid)],
+    [netLabel, money(Math.abs(net))],
+  ];
 }
